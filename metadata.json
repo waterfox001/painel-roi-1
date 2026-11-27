@@ -1,0 +1,5 @@
+{
+  "name": "Painel de ROI",
+  "description": "Painel para acompanhamento de retorno sobre investimento (ROI) por cliente com cálculo mensal, histórico local e exportação de relatório em PDF.",
+  "requestFramePermissions": []
+}

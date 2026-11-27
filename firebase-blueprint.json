@@ -1,0 +1,200 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user root document owning private ROI data.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user account document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user account document was last updated."
+        }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
+    },
+    "BrandSettings": {
+      "title": "BrandSettings",
+      "description": "Persistent agency branding configuration (logo data URL) for the authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "logo": {
+          "type": "string",
+          "description": "Base64 PNG/JPEG/WebP data URL for the agency logo, or empty string when removed.",
+          "maxLength": 950000,
+          "pattern": "^(|data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last logo update."
+        }
+      },
+      "required": ["ownerId", "logo", "updatedAt"]
+    },
+    "ClientProfile": {
+      "title": "ClientProfile",
+      "description": "Client profile owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "person": {
+          "type": "string",
+          "description": "Contact or client name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "company": {
+          "type": "string",
+          "description": "Company name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when client was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when client was last updated."
+        }
+      },
+      "required": ["ownerId", "person", "company", "createdAt", "updatedAt"]
+    },
+    "MonthlyRecord": {
+      "title": "MonthlyRecord",
+      "description": "Monthly ROI calculation inputs and optional interest signals for a client.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Parent ClientProfile document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "month": {
+          "type": "string",
+          "description": "Month identifier in YYYY-MM format.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+        },
+        "investment": {
+          "type": "number",
+          "description": "Monthly agency investment in BRL (> 0)."
+        },
+        "sales": {
+          "type": "integer",
+          "description": "Paid customer appointments/sales from the channel."
+        },
+        "ticket": {
+          "type": "number",
+          "description": "Average ticket value in BRL."
+        },
+        "cost": {
+          "type": "number",
+          "description": "Direct cost per appointment/sale in BRL."
+        },
+        "baseline": {
+          "type": "integer",
+          "description": "Optional baseline monthly appointments prior to campaign (integer or null)."
+        },
+        "interactions": {
+          "type": "integer",
+          "description": "Optional interactions count (integer or null)."
+        },
+        "routes": {
+          "type": "integer",
+          "description": "Optional route requests count (integer or null)."
+        },
+        "calls": {
+          "type": "integer",
+          "description": "Optional phone calls count (integer or null)."
+        },
+        "messages": {
+          "type": "integer",
+          "description": "Optional messages count (integer or null)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when monthly record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when monthly record was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "clientId",
+        "month",
+        "investment",
+        "sales",
+        "ticket",
+        "cost",
+        "baseline",
+        "interactions",
+        "routes",
+        "calls",
+        "messages",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Root account document for each authenticated user."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/BrandSettings" },
+      "description": "User settings subcollection storing the permanent brand logo under document ID 'brand'."
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientProfile" },
+      "description": "Clients owned by the authenticated user."
+    },
+    "/users/{userId}/clients/{clientId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/MonthlyRecord" },
+      "description": "Monthly ROI records for a specific client, keyed by YYYY-MM."
+    }
+  }
+}

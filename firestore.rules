@@ -1,0 +1,233 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.uid == userId;
+    }
+
+    function isValidOptionalInt(val) {
+      return val == null || (val is int && val >= 0 && val <= 1000000000);
+    }
+
+    function isValidNonNegNum(val) {
+      return (val is int || val is float) && val >= 0 && val <= 1000000000;
+    }
+
+    function isValidPositiveNum(val) {
+      return (val is int || val is float) && val > 0 && val <= 1000000000;
+    }
+
+    function isValidMonth(month) {
+      return month is string && month.size() == 7 && month.matches('^[1-9][0-9]{3}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidLogo(logo) {
+      return logo is string &&
+        logo.size() <= 950000 &&
+        (logo == '' || logo.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBrandSettings(data, userId) {
+      return data.keys().hasAll(['ownerId', 'logo', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'logo', 'updatedAt']) &&
+        data.ownerId is string &&
+        data.ownerId == userId &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        isValidLogo(data.logo) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClientProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'person', 'company', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'person', 'company', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string &&
+        data.ownerId == userId &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.person is string &&
+        data.person.size() >= 1 &&
+        data.person.size() <= 100 &&
+        data.company is string &&
+        data.company.size() >= 1 &&
+        data.company.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMonthlyRecord(data, userId, clientId, recordId) {
+      return data.keys().hasAll([
+          'ownerId', 'clientId', 'month', 'investment', 'sales',
+          'ticket', 'cost', 'baseline', 'interactions', 'routes',
+          'calls', 'messages', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'clientId', 'month', 'investment', 'sales',
+          'ticket', 'cost', 'baseline', 'interactions', 'routes',
+          'calls', 'messages', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId == userId &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.clientId is string &&
+        data.clientId == clientId &&
+        data.clientId.size() >= 1 &&
+        data.clientId.size() <= 128 &&
+        isValidMonth(data.month) &&
+        data.month == recordId &&
+        isValidPositiveNum(data.investment) &&
+        data.sales is int &&
+        data.sales >= 0 &&
+        data.sales <= 1000000000 &&
+        isValidNonNegNum(data.ticket) &&
+        isValidNonNegNum(data.cost) &&
+        isValidOptionalInt(data.baseline) &&
+        isValidOptionalInt(data.interactions) &&
+        isValidOptionalInt(data.routes) &&
+        isValidOptionalInt(data.calls) &&
+        isValidOptionalInt(data.messages) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && settingId == 'brand' && isVerifiedOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) &&
+          settingId == 'brand' &&
+          isVerifiedOwner(userId) &&
+          isValidBrandSettings(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          settingId == 'brand' &&
+          isVerifiedOwner(userId) &&
+          isValidBrandSettings(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['logo', 'updatedAt']) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && settingId == 'brand' && isVerifiedOwner(userId);
+      }
+
+      match /clients/{clientId} {
+        allow get: if isValidId(userId) && isValidId(clientId) && isVerifiedOwner(userId);
+        allow list: if isValidId(userId) &&
+          isVerifiedOwner(userId) &&
+          existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(clientId) &&
+          isVerifiedOwner(userId) &&
+          isValidClientProfile(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(clientId) &&
+          isVerifiedOwner(userId) &&
+          isValidClientProfile(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['person', 'company', 'updatedAt']) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) &&
+          isValidId(clientId) &&
+          isVerifiedOwner(userId) &&
+          existing().ownerId == request.auth.uid;
+
+        match /records/{recordId} {
+          allow get: if isValidId(userId) &&
+            isValidId(clientId) &&
+            isValidId(recordId) &&
+            isVerifiedOwner(userId) &&
+            get(/databases/$(database)/documents/users/$(userId)/clients/$(clientId)).data.ownerId == request.auth.uid;
+          allow list: if isValidId(userId) &&
+            isValidId(clientId) &&
+            isVerifiedOwner(userId) &&
+            existing().ownerId == request.auth.uid &&
+            existing().clientId == clientId;
+          allow create: if isValidId(userId) &&
+            isValidId(clientId) &&
+            isValidId(recordId) &&
+            isVerifiedOwner(userId) &&
+            isValidMonthlyRecord(incoming(), userId, clientId, recordId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            getAfter(/databases/$(database)/documents/users/$(userId)/clients/$(clientId)).data.ownerId == request.auth.uid;
+          allow update: if isValidId(userId) &&
+            isValidId(clientId) &&
+            isValidId(recordId) &&
+            isVerifiedOwner(userId) &&
+            isValidMonthlyRecord(incoming(), userId, clientId, recordId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'investment', 'sales', 'ticket', 'cost', 'baseline',
+              'interactions', 'routes', 'calls', 'messages', 'updatedAt'
+            ]) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().clientId == existing().clientId &&
+            incoming().month == existing().month &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            get(/databases/$(database)/documents/users/$(userId)/clients/$(clientId)).data.ownerId == request.auth.uid;
+          allow delete: if isValidId(userId) &&
+            isValidId(clientId) &&
+            isValidId(recordId) &&
+            isVerifiedOwner(userId) &&
+            existing().ownerId == request.auth.uid &&
+            get(/databases/$(database)/documents/users/$(userId)/clients/$(clientId)).data.ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}
